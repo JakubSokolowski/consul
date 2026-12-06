@@ -6,7 +6,7 @@ services:
       context: ./consul
       dockerfile: Dockerfile
     environment:
-      GOMEMLIMIT: "144MiB"
+      GOMEMLIMIT: "224MiB"
     command:
       - agent
       - -node=consul1
@@ -23,7 +23,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256M
+          memory: 320M
           cpus: "0.5"
           pids: 192
     healthcheck:
@@ -44,7 +44,7 @@ services:
       context: ./consul
       dockerfile: Dockerfile
     environment:
-      GOMEMLIMIT: "144MiB"
+      GOMEMLIMIT: "224MiB"
     command:
       - agent
       - -node=consul2
@@ -61,7 +61,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256M
+          memory: 320M
           cpus: "0.5"
           pids: 192
     healthcheck:
@@ -82,7 +82,7 @@ services:
       context: ./consul
       dockerfile: Dockerfile
     environment:
-      GOMEMLIMIT: "144MiB"
+      GOMEMLIMIT: "224MiB"
     command:
       - agent
       - -node=consul3
@@ -99,7 +99,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256M
+          memory: 320M
           cpus: "0.5"
           pids: 192
     healthcheck:
@@ -135,7 +135,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256M
+          memory: 320M
           cpus: "0.5"
           pids: 128
     labels:
