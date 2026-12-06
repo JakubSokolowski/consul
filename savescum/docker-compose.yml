@@ -1,0 +1,162 @@
+name: consul-raft-gossip-eval
+
+services:
+  consul1:
+    build:
+      context: ./consul
+      dockerfile: Dockerfile
+    environment:
+      GOMEMLIMIT: "192MiB"
+    command:
+      - agent
+      - -node=consul1
+      - -data-dir=/consul/data
+      - -config-dir=/consul/config
+    ports:
+      - "8500"
+    networks:
+      default:
+        aliases:
+          - consul
+    volumes:
+      - consul1_data:/consul/data
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
+          pids: 192
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8500/v1/status/leader | grep -q ':'"]
+      interval: 250ms
+      timeout: 2s
+      retries: 100
+    labels:
+      savescum.faults.assert_graceful_shutdown: "true"
+      savescum.resources: "true"
+      savescum.resources.interval_ms: "500"
+      savescum.resources.max_fd_growth: "96"
+      savescum.resources.max_thread_growth: "64"
+      savescum.resources.max_rss_growth_mib: "96"
+
+  consul2:
+    build:
+      context: ./consul
+      dockerfile: Dockerfile
+    environment:
+      GOMEMLIMIT: "192MiB"
+    command:
+      - agent
+      - -node=consul2
+      - -data-dir=/consul/data
+      - -config-dir=/consul/config
+    ports:
+      - "8500"
+    networks:
+      default:
+        aliases:
+          - consul
+    volumes:
+      - consul2_data:/consul/data
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
+          pids: 192
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8500/v1/status/leader | grep -q ':'"]
+      interval: 250ms
+      timeout: 2s
+      retries: 100
+    labels:
+      savescum.faults.assert_graceful_shutdown: "true"
+      savescum.resources: "true"
+      savescum.resources.interval_ms: "500"
+      savescum.resources.max_fd_growth: "96"
+      savescum.resources.max_thread_growth: "64"
+      savescum.resources.max_rss_growth_mib: "96"
+
+  consul3:
+    build:
+      context: ./consul
+      dockerfile: Dockerfile
+    environment:
+      GOMEMLIMIT: "192MiB"
+    command:
+      - agent
+      - -node=consul3
+      - -data-dir=/consul/data
+      - -config-dir=/consul/config
+    ports:
+      - "8500"
+    networks:
+      default:
+        aliases:
+          - consul
+    volumes:
+      - consul3_data:/consul/data
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
+          pids: 192
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8500/v1/status/leader | grep -q ':'"]
+      interval: 250ms
+      timeout: 2s
+      retries: 100
+    labels:
+      savescum.faults.assert_graceful_shutdown: "true"
+      savescum.resources: "true"
+      savescum.resources.interval_ms: "500"
+      savescum.resources.max_fd_growth: "96"
+      savescum.resources.max_thread_growth: "64"
+      savescum.resources.max_rss_growth_mib: "96"
+
+  driver:
+    build:
+      context: ./driver
+      dockerfile: Dockerfile
+    environment:
+      CONSUL_SRV_NAME: "_consul._tcp.consul.default"
+      CONSUL_PORT_SRV_NAME: "_8500._tcp.consul.default"
+      CONSUL_FALLBACK_NODES: "http://consul1:8500,http://consul2:8500,http://consul3:8500"
+    depends_on:
+      consul1:
+        condition: service_healthy
+      consul2:
+        condition: service_healthy
+      consul3:
+        condition: service_healthy
+    networks:
+      - default
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
+          pids: 128
+    labels:
+      savescum.role: driver
+      savescum.setup_complete: manual
+      savescum.faults.target: "false"
+      savescum.faults.initial_delay_ms: "300"
+      savescum.faults.min_interval_ms: "500"
+      savescum.faults.max_interval_ms: "1500"
+      savescum.faults.restart_delay_ms: "200"
+      savescum.faults.sigterm_grace_ms: "4000"
+      savescum.faults.clock_jump_min_ms: "2000"
+      savescum.faults.clock_jump_max_ms: "15000"
+      savescum.faults.power_loss_mode: "mixed"
+      savescum.faults.power_loss_volume_mib: "128"
+      savescum.faults.swarm: "true"
+
+networks:
+  default: {}
+
+volumes:
+  consul1_data: {}
+  consul2_data: {}
+  consul3_data: {}

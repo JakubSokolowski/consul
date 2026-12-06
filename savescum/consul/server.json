@@ -1,0 +1,21 @@
+{
+  "datacenter": "dc1",
+  "server": true,
+  "bootstrap_expect": 3,
+  "client_addr": "0.0.0.0",
+  "bind_addr": "{{ GetPrivateIP }}",
+  "retry_join": ["consul1", "consul2", "consul3"],
+  "retry_interval": "500ms",
+  "leave_on_terminate": false,
+  "skip_leave_on_interrupt": true,
+  "rejoin_after_leave": true,
+  "disable_update_check": true,
+  "disable_remote_exec": true,
+  "log_level": "WARN",
+  "raft_snapshot_threshold": 64,
+  "raft_snapshot_interval": "5s",
+  "raft_trailing_logs": 64,
+  "performance": {
+    "raft_multiplier": 1
+  }
+}
