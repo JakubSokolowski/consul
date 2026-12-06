@@ -6,7 +6,7 @@ services:
       context: ./consul
       dockerfile: Dockerfile
     environment:
-      GOMEMLIMIT: "192MiB"
+      GOMEMLIMIT: "144MiB"
     command:
       - agent
       - -node=consul1
@@ -37,14 +37,14 @@ services:
       savescum.resources.interval_ms: "500"
       savescum.resources.max_fd_growth: "96"
       savescum.resources.max_thread_growth: "64"
-      savescum.resources.max_rss_growth_mib: "96"
+      savescum.resources.max_rss_growth_mib: "144"
 
   consul2:
     build:
       context: ./consul
       dockerfile: Dockerfile
     environment:
-      GOMEMLIMIT: "192MiB"
+      GOMEMLIMIT: "144MiB"
     command:
       - agent
       - -node=consul2
@@ -75,14 +75,14 @@ services:
       savescum.resources.interval_ms: "500"
       savescum.resources.max_fd_growth: "96"
       savescum.resources.max_thread_growth: "64"
-      savescum.resources.max_rss_growth_mib: "96"
+      savescum.resources.max_rss_growth_mib: "144"
 
   consul3:
     build:
       context: ./consul
       dockerfile: Dockerfile
     environment:
-      GOMEMLIMIT: "192MiB"
+      GOMEMLIMIT: "144MiB"
     command:
       - agent
       - -node=consul3
@@ -113,7 +113,7 @@ services:
       savescum.resources.interval_ms: "500"
       savescum.resources.max_fd_growth: "96"
       savescum.resources.max_thread_growth: "64"
-      savescum.resources.max_rss_growth_mib: "96"
+      savescum.resources.max_rss_growth_mib: "144"
 
   driver:
     build:
@@ -146,11 +146,11 @@ services:
       savescum.faults.min_interval_ms: "500"
       savescum.faults.max_interval_ms: "1500"
       savescum.faults.restart_delay_ms: "200"
-      savescum.faults.sigterm_grace_ms: "4000"
+      savescum.faults.sigterm_grace_ms: "6500"
       savescum.faults.clock_jump_min_ms: "2000"
       savescum.faults.clock_jump_max_ms: "15000"
       savescum.faults.power_loss_mode: "mixed"
-      savescum.faults.power_loss_volume_mib: "128"
+      savescum.faults.power_loss_volume_mib: "64"
       savescum.faults.swarm: "true"
 
 networks:
