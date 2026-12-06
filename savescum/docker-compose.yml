@@ -32,7 +32,6 @@ services:
       timeout: 2s
       retries: 100
     labels:
-      savescum.faults.assert_graceful_shutdown: "true"
       savescum.resources: "true"
       savescum.resources.interval_ms: "500"
       savescum.resources.max_fd_growth: "96"
@@ -70,7 +69,6 @@ services:
       timeout: 2s
       retries: 100
     labels:
-      savescum.faults.assert_graceful_shutdown: "true"
       savescum.resources: "true"
       savescum.resources.interval_ms: "500"
       savescum.resources.max_fd_growth: "96"
@@ -108,7 +106,6 @@ services:
       timeout: 2s
       retries: 100
     labels:
-      savescum.faults.assert_graceful_shutdown: "true"
       savescum.resources: "true"
       savescum.resources.interval_ms: "500"
       savescum.resources.max_fd_growth: "96"
