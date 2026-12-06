@@ -15,6 +15,12 @@
   "raft_snapshot_threshold": 64,
   "raft_snapshot_interval": "5s",
   "raft_trailing_logs": 64,
+  "raft_logstore": {
+    "backend": "wal",
+    "wal": {
+      "segment_size_mb": 4
+    }
+  },
   "performance": {
     "raft_multiplier": 1
   }
