@@ -2,7 +2,7 @@ import * as dns from "node:dns/promises";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import * as sdk from "./savescum.ts";
+import * as sdk from "@jakubsokolowski/savescum";
 
 const CONSUL_SRV_NAME = process.env.CONSUL_SRV_NAME ?? "_consul._tcp.consul.default";
 const CONSUL_PORT_SRV_NAME = process.env.CONSUL_PORT_SRV_NAME ?? "_8500._tcp.consul.default";
