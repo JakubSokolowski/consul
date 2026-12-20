@@ -13,13 +13,19 @@
   "disable_remote_exec": true,
   "log_level": "WARN",
   "raft_snapshot_threshold": 64,
-  "raft_snapshot_interval": "5s",
-  "raft_trailing_logs": 64,
+  "raft_snapshot_interval": "2s",
+  "raft_trailing_logs": 32,
   "raft_logstore": {
     "backend": "wal",
     "wal": {
-      "segment_size_mb": 4
+      "segment_size_mb": 2
     }
+  },
+  "autopilot": {
+    "cleanup_dead_servers": true,
+    "last_contact_threshold": "500ms",
+    "max_trailing_logs": 64,
+    "server_stabilization_time": "2s"
   },
   "performance": {
     "raft_multiplier": 1

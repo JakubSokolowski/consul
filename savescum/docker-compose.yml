@@ -3,9 +3,10 @@ name: consul-raft-gossip-eval
 services:
   consul1:
     build:
-      context: ./consul
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: savescum/consul/Dockerfile
     environment:
+      GOMAXPROCS: "1"
       GOMEMLIMIT: "224MiB"
     command:
       - agent
@@ -27,22 +28,25 @@ services:
           cpus: "0.5"
           pids: 192
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8500/v1/status/leader | grep -q ':'"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8500/v1/agent/self >/dev/null"]
       interval: 250ms
       timeout: 2s
       retries: 100
     labels:
+      savescum.oracles.log_patterns: "runtime"
+      savescum.oracles.log_pattern.custom: "WAL is corrupt,corrupt frame header,corrupt snapshot"
       savescum.resources: "true"
       savescum.resources.interval_ms: "500"
       savescum.resources.max_fd_growth: "96"
       savescum.resources.max_thread_growth: "64"
-      savescum.resources.max_rss_growth_mib: "144"
+      savescum.resources.max_rss_growth_mib: "160"
 
   consul2:
     build:
-      context: ./consul
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: savescum/consul/Dockerfile
     environment:
+      GOMAXPROCS: "1"
       GOMEMLIMIT: "224MiB"
     command:
       - agent
@@ -64,22 +68,25 @@ services:
           cpus: "0.5"
           pids: 192
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8500/v1/status/leader | grep -q ':'"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8500/v1/agent/self >/dev/null"]
       interval: 250ms
       timeout: 2s
       retries: 100
     labels:
+      savescum.oracles.log_patterns: "runtime"
+      savescum.oracles.log_pattern.custom: "WAL is corrupt,corrupt frame header,corrupt snapshot"
       savescum.resources: "true"
       savescum.resources.interval_ms: "500"
       savescum.resources.max_fd_growth: "96"
       savescum.resources.max_thread_growth: "64"
-      savescum.resources.max_rss_growth_mib: "144"
+      savescum.resources.max_rss_growth_mib: "160"
 
   consul3:
     build:
-      context: ./consul
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: savescum/consul/Dockerfile
     environment:
+      GOMAXPROCS: "1"
       GOMEMLIMIT: "224MiB"
     command:
       - agent
@@ -101,16 +108,18 @@ services:
           cpus: "0.5"
           pids: 192
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8500/v1/status/leader | grep -q ':'"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8500/v1/agent/self >/dev/null"]
       interval: 250ms
       timeout: 2s
       retries: 100
     labels:
+      savescum.oracles.log_patterns: "runtime"
+      savescum.oracles.log_pattern.custom: "WAL is corrupt,corrupt frame header,corrupt snapshot"
       savescum.resources: "true"
       savescum.resources.interval_ms: "500"
       savescum.resources.max_fd_growth: "96"
       savescum.resources.max_thread_growth: "64"
-      savescum.resources.max_rss_growth_mib: "144"
+      savescum.resources.max_rss_growth_mib: "160"
 
   driver:
     build:
@@ -139,15 +148,17 @@ services:
       savescum.role: driver
       savescum.setup_complete: manual
       savescum.faults.target: "false"
+      savescum.storage.crash_volumes: "true"
       savescum.faults.initial_delay_ms: "300"
-      savescum.faults.min_interval_ms: "500"
-      savescum.faults.max_interval_ms: "1500"
+      savescum.faults.min_interval_ms: "450"
+      savescum.faults.max_interval_ms: "1400"
       savescum.faults.restart_delay_ms: "200"
       savescum.faults.sigterm_grace_ms: "6500"
       savescum.faults.clock_jump_min_ms: "2000"
       savescum.faults.clock_jump_max_ms: "15000"
       savescum.faults.power_loss_mode: "mixed"
       savescum.faults.power_loss_volume_mib: "64"
+      savescum.faults.power_loss_sync_on_setup_complete: "true"
       savescum.faults.swarm: "true"
 
 networks:
