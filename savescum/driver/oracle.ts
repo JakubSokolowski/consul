@@ -394,7 +394,9 @@ export function checkRaftConfiguration(
       });
     }
     seenIds.add(s.ID);
-    if (expectedSet.size > 0 && s.Node && !expectedSet.has(s.Node)) {
+    // Consul returns "(unknown)" when a Raft peer's Serf node-name mapping is
+    // temporarily absent (e.g. mid-partition or right after a restart).
+    if (expectedSet.size > 0 && s.Node && s.Node !== "(unknown)" && !expectedSet.has(s.Node)) {
       violations.push({
         id: "consul_raft_expected_members",
         signature: "raft_unexpected_member",

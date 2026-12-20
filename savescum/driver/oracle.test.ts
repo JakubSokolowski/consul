@@ -144,6 +144,30 @@ test("checkRaftConfiguration postpones on null telemetry and catches dual leader
   );
   assert.equal(split.ok, false);
   assert.equal(split.violations[0]?.id, "consul_raft_single_leader_in_config");
+
+  const transientUnknown = checkRaftConfiguration(
+    {
+      Servers: [
+        { ID: "a", Node: "consul1", Address: "10.0.0.1:8300", Leader: true, Voter: true },
+        { ID: "b", Node: "(unknown)", Address: "10.0.0.2:8300", Leader: false, Voter: true },
+        { ID: "c", Node: "consul3", Address: "10.0.0.3:8300", Leader: false, Voter: true },
+      ],
+    },
+    ["consul1", "consul2", "consul3"]
+  );
+  assert.equal(transientUnknown.ok, true);
+
+  const rogue = checkRaftConfiguration(
+    {
+      Servers: [
+        { ID: "a", Node: "consul1", Address: "10.0.0.1:8300", Leader: true, Voter: true },
+        { ID: "x", Node: "rogue-node", Address: "10.0.0.9:8300", Leader: false, Voter: true },
+      ],
+    },
+    ["consul1", "consul2", "consul3"]
+  );
+  assert.equal(rogue.ok, false);
+  assert.equal(rogue.violations[0]?.id, "consul_raft_expected_members");
 });
 
 test("validateGzipSnapshotBytes distinguishes valid gzip from truncated or corrupt data", () => {
