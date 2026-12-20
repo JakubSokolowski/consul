@@ -7,6 +7,7 @@ import {
   canonicalizeFsmEntries,
   checkLedgerSnapshot,
   checkRaftConfiguration,
+  evaluateLockMutualExclusion,
   isTransientConsulStatus,
   validateGzipSnapshotBytes,
   type ConsulKvEntry,
@@ -203,4 +204,32 @@ test("isTransientConsulStatus classifies leader/storage/5xx transients accuratel
   assert.equal(isTransientConsulStatus(503, "Service Unavailable"), true);
   assert.equal(isTransientConsulStatus(400, "rpc error: EOF"), true);
   assert.equal(isTransientConsulStatus(400, "invalid JSON syntax"), false);
+});
+
+test("evaluateLockMutualExclusion handles releasing handoffs, TTL expiry, null telemetry, and true dual holders", () => {
+  const newHolder = { sessionId: "s2", epoch: 2, owner: "w0-e2" };
+
+  // Releasing holder whose session is still alive during `?release` -> valid handoff, no violation.
+  const releasingPrev = {
+    sessionId: "s1",
+    epoch: 1,
+    owner: "w2-e1",
+    fencingToken: 49,
+    releasing: true,
+  };
+  assert.equal(evaluateLockMutualExclusion("lock/a", releasingPrev, newHolder, true).ok, true);
+
+  // Holding prev whose session expired via TTL -> valid handoff.
+  const expiredPrev = { ...releasingPrev, releasing: false };
+  assert.equal(evaluateLockMutualExclusion("lock/a", expiredPrev, newHolder, false).ok, true);
+
+  // Missing telemetry -> postponed (inconclusive).
+  const missing = evaluateLockMutualExclusion("lock/a", expiredPrev, newHolder, null);
+  assert.equal(missing.ok, true);
+  assert.equal(missing.inconclusive, true);
+
+  // Genuine dual holders: previous never started releasing AND session is still alive -> violation.
+  const dual = evaluateLockMutualExclusion("lock/a", expiredPrev, newHolder, true);
+  assert.equal(dual.ok, false);
+  assert.equal(dual.violations[0]?.id, "consul_lock_mutual_exclusion");
 });

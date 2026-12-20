@@ -470,3 +470,64 @@ export function canonicalizeCatalogServices(
   }
   return out;
 }
+
+/* -------------------------------------------------------------------------- */
+/* 7. Concurrent Lock Mutual Exclusion Verdict (Post-Query Confirmation)      */
+/* -------------------------------------------------------------------------- */
+
+export interface TrackedLockHolder {
+  sessionId: string;
+  epoch: number;
+  owner: string;
+  fencingToken: number;
+  /** Set to `true` BEFORE sending `?release` or `/v1/session/destroy`. */
+  releasing: boolean;
+}
+
+/**
+ * Evaluates whether a newly acquired lock overlaps illegally with a previously
+ * tracked holder.
+ *
+ * Follows `docs/driver-oracles.md`:
+ * - If `prevSessionAlive` is `null` (telemetry unreachable), postpones (`inconclusive: true`).
+ * - If the previous holder had already initiated release or session destruction
+ *   (`previous.releasing === true`) before or during the check, the handoff is legal.
+ * - If the previous holder's session expired (`prevSessionAlive === false`), the handoff is legal.
+ * - Only when `!previous.releasing && prevSessionAlive === true` is dual-holder
+ *   mutual exclusion violated.
+ */
+export function evaluateLockMutualExclusion(
+  lockKey: string,
+  previous: TrackedLockHolder | null | undefined,
+  newHolder: { sessionId: string; epoch: number; owner: string },
+  prevSessionAlive: boolean | null
+): OracleResult {
+  if (!previous || previous.sessionId === newHolder.sessionId || previous.releasing) {
+    return { ok: true, violations: [] };
+  }
+  if (prevSessionAlive === null) {
+    return { ok: true, inconclusive: true, violations: [] };
+  }
+  if (prevSessionAlive) {
+    return {
+      ok: false,
+      violations: [
+        {
+          id: "consul_lock_mutual_exclusion",
+          signature: "dual_active_lock_holders",
+          detail: {
+            lockKey,
+            previousHolder: {
+              sessionId: previous.sessionId,
+              epoch: previous.epoch,
+              owner: previous.owner,
+              fencingToken: previous.fencingToken,
+            },
+            newHolder,
+          },
+        },
+      ],
+    };
+  }
+  return { ok: true, violations: [] };
+}

@@ -13,11 +13,13 @@ import {
   checkLedgerSnapshot,
   checkRaftConfiguration,
   decodeBase64Utf8,
+  evaluateLockMutualExclusion,
   isTransientConsulStatus,
   validateGzipSnapshotBytes,
   type ConsulKvEntry,
   type OracleResult,
   type RaftConfiguration,
+  type TrackedLockHolder,
 } from "./oracle.ts";
 
 const CONSUL_SRV_NAME = process.env.CONSUL_SRV_NAME ?? "_consul._tcp.consul.default";
@@ -86,13 +88,6 @@ interface HttpError {
   error: string;
 }
 
-interface ActiveLockInfo {
-  sessionId: string;
-  epoch: number;
-  owner: string;
-  fencingToken: number;
-}
-
 let endpoints: string[] = [...FALLBACK_NODES];
 let nextSeq = 1;
 let nextLockEpoch = 1;
@@ -125,7 +120,7 @@ const lockOracle = new sdk.LockOracle();
 
 // Per-key serialization for lifecycle keys (linearizable, elle, ledger, locks are concurrent!).
 const inFlightLife = new Set<string>();
-const activeLockByKey = new Map<string, ActiveLockInfo>();
+const activeLockByKey = new Map<string, TrackedLockHolder>();
 const lastDestroyedSessionByKey = new Map<string, { sessionId: string; fencingToken: number }>();
 const maxLockIndexByKey = new Map<string, number>();
 let blackholeInFlight = false;
@@ -1044,24 +1039,35 @@ async function opSessionLock(workerId: number): Promise<void> {
     sdk.reachable("consul_lock_acquired_ok");
     sdk.sometimes("consul_lock_acquired", true);
 
-    // Server-side consistent mutual exclusion check against previous tracked holder.
+    // Register our active hold synchronously BEFORE awaiting anything else,
+    // and capture any prior non-releasing holder for post-query confirmation.
     const prevHolder = activeLockByKey.get(lockKey);
-    if (prevHolder && prevHolder.sessionId !== sessionId) {
+    const myHold: TrackedLockHolder = {
+      sessionId,
+      epoch,
+      owner,
+      fencingToken: 0,
+      releasing: false,
+    };
+    activeLockByKey.set(lockKey, myHold);
+
+    if (prevHolder && prevHolder.sessionId !== sessionId && !prevHolder.releasing) {
       const prevInfo = await consulFetch(
         ep,
         `/v1/session/info/${prevHolder.sessionId}?consistent`,
         { noKeepAlive: true }
       );
+      let prevAlive: boolean | null = null;
       if (prevInfo.ok && prevInfo.status === 200) {
         const parsedInfo = safeJsonParse<unknown[]>(prevInfo.text);
         if (parsedInfo !== null) {
-          sdk.always("consul_lock_mutual_exclusion", parsedInfo.length === 0, {
-            lockKey,
-            previousHolder: prevHolder,
-            newHolder: { sessionId, epoch, owner },
-          });
+          prevAlive = parsedInfo.length > 0;
         }
       }
+      reportOracleResult(
+        evaluateLockMutualExclusion(lockKey, prevHolder, { sessionId, epoch, owner }, prevAlive),
+        "consul_lock_mutual_exclusion"
+      );
     }
 
     // Read back lock via consistent read on another node to observe ModifyIndex & LockIndex.
@@ -1077,6 +1083,7 @@ async function opSessionLock(workerId: number): Promise<void> {
       const entry = entries?.[0];
       if (entry && entry.Session === sessionId) {
         fencingToken = entry.ModifyIndex;
+        myHold.fencingToken = fencingToken;
         if (!ephemeral) {
           const prevMax = maxLockIndexByKey.get(lockKey) ?? 0;
           sdk.always("consul_lock_monotonic_index", entry.LockIndex >= prevMax, {
@@ -1090,8 +1097,6 @@ async function opSessionLock(workerId: number): Promise<void> {
         }
       }
     }
-
-    activeLockByKey.set(lockKey, { sessionId, epoch, owner, fencingToken });
 
     // Optional session renew under active faults.
     if (sdk.drawBool(0.5)) {
@@ -1187,6 +1192,13 @@ async function opSessionLock(workerId: number): Promise<void> {
     // Hold briefly so sibling workers can genuinely contend on the same lock key.
     await sleep(sdk.drawInt(10, 45));
 
+    // Mark releasing BEFORE sending `?release` or `/session/destroy` so a concurrent
+    // sibling acquiring the newly freed lock does not false-positive mutual exclusion.
+    myHold.releasing = true;
+    if (activeLockByKey.get(lockKey)?.sessionId === sessionId) {
+      activeLockByKey.delete(lockKey);
+    }
+
     // Release or destroy session.
     const releaseViaKv = !ephemeral && sdk.drawBool(0.4);
     if (releaseViaKv) {
@@ -1213,9 +1225,6 @@ async function opSessionLock(workerId: number): Promise<void> {
       });
     }
     if (destroyRes.ok && destroyRes.status === 200) {
-      if (activeLockByKey.get(lockKey)?.sessionId === sessionId) {
-        activeLockByKey.delete(lockKey);
-      }
       if (!ephemeral && fencingToken > 0) {
         lastDestroyedSessionByKey.set(lockKey, { sessionId, fencingToken });
       }
@@ -1224,6 +1233,11 @@ async function opSessionLock(workerId: number): Promise<void> {
       }
     }
   } finally {
+    const cur = activeLockByKey.get(lockKey);
+    if (cur && cur.sessionId === sessionId) {
+      cur.releasing = true;
+      activeLockByKey.delete(lockKey);
+    }
     // Best-effort cleanup so sessions do not leak on transient abort paths.
     await consulFetch(ep, `/v1/session/destroy/${sessionId}`, {
       method: "PUT",
