@@ -158,7 +158,6 @@ services:
       savescum.faults.clock_jump_max_ms: "15000"
       savescum.faults.power_loss_mode: "mixed"
       savescum.faults.power_loss_volume_mib: "64"
-      savescum.faults.power_loss_sync_on_setup_complete: "true"
       savescum.faults.swarm: "true"
 
 networks:

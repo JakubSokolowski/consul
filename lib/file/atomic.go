@@ -4,15 +4,18 @@
 package file
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"syscall"
 
 	"github.com/hashicorp/go-uuid"
 )
 
 // WriteAtomic writes the given contents to a temporary file in the same
-// directory, does an fsync and then renames the file to its real path
+// directory, does an fsync, renames the file to its real path, and fsyncs
+// the parent directory for crash durability.
 func WriteAtomic(path string, contents []byte) error {
 	return WriteAtomicWithPerms(path, contents, 0700, 0600)
 }
@@ -25,7 +28,8 @@ func WriteAtomicWithPerms(path string, contents []byte, dirPerms, filePerms os.F
 	}
 	tempPath := fmt.Sprintf("%s-%s.tmp", path, uuid)
 
-	if err := os.MkdirAll(filepath.Dir(path), dirPerms); err != nil {
+	dirPath := filepath.Dir(path)
+	if err := os.MkdirAll(dirPath, dirPerms); err != nil {
 		return err
 	}
 	fh, err := os.OpenFile(tempPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, filePerms)
@@ -50,5 +54,21 @@ func WriteAtomicWithPerms(path string, contents []byte, dirPerms, filePerms os.F
 		os.Remove(tempPath)
 		return err
 	}
+	if err := syncDir(dirPath); err != nil {
+		return err
+	}
 	return nil
+}
+
+func syncDir(dirPath string) error {
+	dir, err := os.Open(dirPath)
+	if err != nil {
+		return err
+	}
+	syncErr := dir.Sync()
+	closeErr := dir.Close()
+	if syncErr != nil && !errors.Is(syncErr, syscall.EINVAL) {
+		return syncErr
+	}
+	return closeErr
 }
